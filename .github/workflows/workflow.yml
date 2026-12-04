@@ -39,7 +39,7 @@ jobs:
           import tomllib
           from pathlib import Path
 
-          project = tomllib.loads(Path("pyproject.toml").read_text())[ "project" ]
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
           package_version = project["version"]
           tag = os.environ["RELEASE_TAG"]
           expected_tag = f"v{package_version}"
@@ -55,7 +55,7 @@ jobs:
 
       - name: Install package, build, and test dependencies
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install --upgrade pip setuptools wheel
           python -m pip install ".[test]"
 
       - name: Run test suite
@@ -69,8 +69,33 @@ jobs:
           rm -rf build dist
           python setup.py bdist_wheel --build-number 1
 
-      - name: Validate wheel metadata
-        run: python -m twine check dist/*.whl
+      - name: Verify wheel version and validate metadata
+        run: |
+          python - <<'PY'
+          import glob
+          import zipfile
+          from email.parser import Parser
+          from pathlib import Path
+          import tomllib
+
+          expected = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          wheels = glob.glob("dist/*.whl")
+          if len(wheels) != 1:
+              raise SystemExit(f"Expected exactly one wheel, found: {wheels}")
+
+          with zipfile.ZipFile(wheels[0]) as archive:
+              metadata_files = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+              if len(metadata_files) != 1:
+                  raise SystemExit(f"Expected one wheel METADATA file, found: {metadata_files}")
+              metadata = Parser().parsestr(archive.read(metadata_files[0]).decode("utf-8"))
+
+          actual = metadata["Version"]
+          if actual != expected:
+              raise SystemExit(f"Wheel version is {actual}, expected {expected}")
+          print(f"Verified wheel metadata version: {actual}")
+          print(f"Wheel filename: {wheels[0]}")
+          PY
+          python -m twine check dist/*.whl
 
       - name: Upload verified wheel artifact
         uses: actions/upload-artifact@v4
@@ -89,7 +114,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - name: Download verified distribution artifact
+      - name: Download verified wheel artifact
         uses: actions/download-artifact@v4
         with:
           name: fluxscript-dist
