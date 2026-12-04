@@ -18,7 +18,10 @@ classifiers = [
   "Topic :: Software Development :: Code Generators",
   "Topic :: Software Development :: Compilers",
 ]
-dependencies = []
+dependencies = [
+  "beautifulsoup4>=4.12",
+  "defusedxml>=0.7.1",
+]
 
 [project.optional-dependencies]
 test = ["pytest>=8.0", "build>=1.2", "twine>=5.0"]
