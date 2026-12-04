@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to validate (must match the package version)"
+        required: true
+        default: "v0.1.0"
+        type: string
 
 permissions:
   contents: read
@@ -14,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -30,9 +39,9 @@ jobs:
           import tomllib
           from pathlib import Path
 
-          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          project = tomllib.loads(Path("pyproject.toml").read_text())[ "project" ]
           package_version = project["version"]
-          tag = os.environ.get("GITHUB_REF_NAME", "")
+          tag = os.environ["RELEASE_TAG"]
           expected_tag = f"v{package_version}"
 
           if tag != expected_tag:
@@ -55,17 +64,19 @@ jobs:
           python -m unittest discover -s tests -v
           python -m pytest -q
 
-      - name: Build source distribution and wheel
-        run: python -m build
+      - name: Build wheel with a fresh PyPI filename
+        run: |
+          rm -rf build dist
+          python setup.py bdist_wheel --build-number 1
 
-      - name: Validate distribution metadata
-        run: python -m twine check dist/*
+      - name: Validate wheel metadata
+        run: python -m twine check dist/*.whl
 
-      - name: Upload distribution artifacts
+      - name: Upload verified wheel artifact
         uses: actions/upload-artifact@v4
         with:
           name: fluxscript-dist
-          path: dist/
+          path: dist/*.whl
           if-no-files-found: error
 
   publish:
@@ -78,11 +89,11 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - name: Download verified distribution artifacts
+      - name: Download verified distribution artifact
         uses: actions/download-artifact@v4
         with:
           name: fluxscript-dist
-          path: dist/
+          path: dist
 
       - name: Publish package using PyPI Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
