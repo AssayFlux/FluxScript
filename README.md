@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Assets/FluxScript.svg" alt="FluxScript logo" width="220">
+  <img src="Assets/FluxScript.svg" alt="FluxScript logo" width="500">
 </p>
 
 # FluxScript 0.1.0
