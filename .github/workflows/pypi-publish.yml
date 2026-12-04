@@ -32,15 +32,16 @@ jobs:
 
           project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
           package_version = project["version"]
-          ref = os.environ.get("GITHUB_REF", "")
-          if ref.startswith("refs/tags/"):
-              tag_version = ref.removeprefix("refs/tags/v")
-              if tag_version != package_version:
-                  raise SystemExit(
-                      f"Release tag v{tag_version} does not match "
-                      f"pyproject.toml version {package_version}"
-                  )
-          print(f"Building {project['name']} {package_version}")
+          tag = os.environ.get("GITHUB_REF_NAME", "")
+          expected_tag = f"v{package_version}"
+
+          if tag != expected_tag:
+              raise SystemExit(
+                  f"Release tag {tag!r} does not match package version; "
+                  f"expected exactly {expected_tag!r}"
+              )
+
+          print(f"Building {project['name']} {package_version} from {tag}")
           PY
 
       - name: Install package, build, and test dependencies
