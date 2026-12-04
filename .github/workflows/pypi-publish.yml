@@ -1,0 +1,88 @@
+name: Publish FluxScript to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and validate FluxScript
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify release tag matches package version
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          package_version = project["version"]
+          ref = os.environ.get("GITHUB_REF", "")
+          if ref.startswith("refs/tags/"):
+              tag_version = ref.removeprefix("refs/tags/v")
+              if tag_version != package_version:
+                  raise SystemExit(
+                      f"Release tag v{tag_version} does not match "
+                      f"pyproject.toml version {package_version}"
+                  )
+          print(f"Building {project['name']} {package_version}")
+          PY
+
+      - name: Install build and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine pytest
+
+      - name: Run test suite
+        run: |
+          python -m compileall -q fluxscript tests
+          python -m unittest discover -s tests -v
+          python -m pytest -q
+
+      - name: Build source distribution and wheel
+        run: python -m build
+
+      - name: Validate distribution metadata
+        run: python -m twine check dist/*
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluxscript-dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish FluxScript to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/FluxScript
+    permissions:
+      id-token: write
+    steps:
+      - name: Download verified distribution artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: fluxscript-dist
+          path: dist/
+
+      - name: Publish package using PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
