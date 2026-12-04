@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Assets/FluxScript.svg" alt="FluxScript logo" width="220">
+</p>
+
 # FluxScript 0.1.0
 
 FluxScript is a Python-first project generator and developer command-line toolkit. It provides a restricted declarative Python source format, shared application model, web source generation, native-platform source starters, project export, and an optional remote execution-service client.
